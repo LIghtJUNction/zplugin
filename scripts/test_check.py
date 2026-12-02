@@ -51,11 +51,42 @@ class EncodingTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            (root / "Cargo.lock").write_bytes(b"version = 4\n")
             fixtures = root / "tests/ui"
             fixtures.mkdir(parents=True)
             (fixtures / "unicode.rs").write_text("// error: unsupported field\nfn main() {}\n", encoding="utf-8")
             with patch.object(check, "ROOT", root), patch("locale.getencoding", return_value="cp1252"), patch.object(check.subprocess, "run", side_effect=compiler):
                 self.assertEqual(check.compile_fail(), 1)
+
+
+class CompileFailLockTests(unittest.TestCase):
+    def test_macro_and_core_fixtures_refresh_the_exact_root_git_lock(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for relative in ("crates/zplugin-macros/tests/ui/async_method.rs", "tests/ui/task_borrow_lifetime.rs"):
+                fixture = root / relative
+                fixture.parent.mkdir(parents=True, exist_ok=True)
+                fixture.write_text("// error: expected UI diagnostic\nfn main() {}\n", encoding="utf-8")
+            observed = []
+
+            def compiler(command, **kwargs):
+                self.assertEqual(command[:3], ["cargo", "check", "--offline"])
+                manifest = Path(command[command.index("--manifest-path") + 1])
+                observed.append((manifest.parent / "Cargo.lock").read_bytes())
+                return subprocess.CompletedProcess(command, 101, "expected UI diagnostic")
+
+            with patch.object(check, "ROOT", root), patch.object(check.subprocess, "run", side_effect=compiler):
+                for revision in ("a" * 40, "b" * 40):
+                    lock = ('version = 4\r\n[[package]]\r\nname = "zsys"\r\nversion = "0.1.2"\r\n'
+                            'source = "git+https://github.com/LIghtJUNction/zsys.git#' + revision + '"\r\n').encode()
+                    (root / "Cargo.lock").write_bytes(lock)
+                    self.assertEqual(check.compile_fail(), 2)
+                    self.assertEqual(observed[-2:], [lock, lock])
+                    self.assertEqual((root / "Cargo.lock").read_bytes(), lock)
+                    # A later invocation must replace an old derived lock, even
+                    # when the same toolchain/fixture directory is reused.
+                    case_lock = root / "target" / ("ui-case-" + check.LABEL) / "Cargo.lock"
+                    case_lock.write_bytes(b"stale fixture lock from a previous run\n")
 
 
 if __name__ == "__main__":
