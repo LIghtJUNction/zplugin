@@ -222,5 +222,5 @@ dependencies = [
 
 [[package]]
 name = "zsys"
-version = "0.1.1"
-source = "git+https://github.com/LIghtJUNction/zsys.git#44dbc7f57ad2ba3336b95dde51f4a24005ea8d68"
+version = "0.1.2"
+source = "git+https://github.com/LIghtJUNction/zsys.git#5ccf7dc1388ae0a63f06a41486a0105ef82d8667"
