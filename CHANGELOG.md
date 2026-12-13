@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.2] - 2026-12-14
+
+Validated workspace release; see the tagged commit, CI run, and release checksums.
+
 ## [0.3.1] - 2026-11-20
 
 - Share Linux/macOS/Windows dynamic loading through Project Z `zsys 0.1.1`, with no third-party native runtime dependencies.
